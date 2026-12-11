@@ -1,30 +1,46 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { MenuItem } from "@/lib/types";
+import type { MenuCategory, MenuItem } from "@/lib/types";
 import { peso } from "@/lib/types";
 
 type Props = {
   restaurantName: string;
   tagline: string;
+  logoUrl: string | null;
+  address: string | null;
+  phone: string | null;
+  categories: MenuCategory[];
   items: MenuItem[];
   loadError: string | null;
 };
 
-export function PublicMenu({ restaurantName, tagline, items, loadError }: Props) {
+export function PublicMenu({ restaurantName, tagline, logoUrl, address, phone, categories, items, loadError }: Props) {
   const [activeCategory, setActiveCategory] = useState("All");
-  const categories = useMemo(
-    () => ["All", ...Array.from(new Set(items.map((item) => item.category || "Menu"))).sort()],
-    [items]
-  );
+  const visibleCategoryNames = useMemo(() => {
+    const used = new Set(items.map((item) => item.category));
+    return categories
+      .filter((category) => used.has(category.name))
+      .sort((a, b) => a.display_order - b.display_order || a.name.localeCompare(b.name))
+      .map((category) => category.name);
+  }, [categories, items]);
+  const categoryNames = visibleCategoryNames.length
+    ? visibleCategoryNames
+    : Array.from(new Set(items.map((item) => item.category))).sort();
   const visibleItems = activeCategory === "All"
     ? items
-    : items.filter((item) => (item.category || "Menu") === activeCategory);
+    : items.filter((item) => item.category === activeCategory);
 
   return (
     <main className="public-page">
       <header className="public-header">
-        <div className="brand-mark">{restaurantName.trim().charAt(0).toUpperCase() || "R"}</div>
+        {logoUrl ? (
+          // Public restaurant logo is served from the public Supabase Storage bucket.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="brand-logo-image" src={logoUrl} alt={`${restaurantName} logo`} />
+        ) : (
+          <div className="brand-mark">{restaurantName.trim().charAt(0).toUpperCase() || "R"}</div>
+        )}
         <div className="restaurant-heading">
           <span className="eyebrow">OUR DIGITAL MENU</span>
           <h1>{restaurantName}</h1>
@@ -46,7 +62,8 @@ export function PublicMenu({ restaurantName, tagline, items, loadError }: Props)
       ) : (
         <>
           <nav className="category-row" aria-label="Menu categories">
-            {categories.map((category) => (
+            <button type="button" className={`category-chip ${activeCategory === "All" ? "active" : ""}`} onClick={() => setActiveCategory("All")}>All</button>
+            {categoryNames.map((category) => (
               <button
                 type="button"
                 className={`category-chip ${activeCategory === category ? "active" : ""}`}
@@ -61,7 +78,6 @@ export function PublicMenu({ restaurantName, tagline, items, loadError }: Props)
             {visibleItems.map((item) => (
               <article className="menu-card" key={item.id}>
                 {item.image_url ? (
-                  // Optional item photos are supplied by the restaurant owner.
                   // eslint-disable-next-line @next/next/no-img-element
                   <img className="menu-card-image" src={item.image_url} alt={item.name} loading="lazy" />
                 ) : (
@@ -84,6 +100,8 @@ export function PublicMenu({ restaurantName, tagline, items, loadError }: Props)
       <footer className="public-footer">
         <div className="footer-rule" />
         <p>Thank you for dining with us.</p>
+        {address && <span className="public-contact-line">{address}</span>}
+        {phone && <span className="public-contact-line">{phone}</span>}
         <span>MENU PRICES ARE IN PHILIPPINE PESOS (₱)</span>
       </footer>
     </main>

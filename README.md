@@ -1,31 +1,47 @@
-# QR Menu Manager
+# QR Menu Manager V2
 
-A focused, single-restaurant QR menu website. Customers scan one QR code and browse the live menu. An approved administrator signs in to add, edit, hide/show, and delete menu items and update prices.
+A focused, single-restaurant QR menu website. Customers scan one QR code and browse the live menu. An approved administrator can add/edit/hide/delete menu items, update prices, upload food photos, manage categories, maintain restaurant branding, and print a table-ready QR sign.
 
-## Included
+## V2 features
 
 - Public, mobile-friendly QR menu at `/`
-- Menu categories and item descriptions
-- PHP-free full-stack setup: Next.js + TypeScript + Supabase
 - Admin login at `/admin/login` using Supabase Auth
-- Create, edit, delete, and show/hide menu items
+- Add, edit, delete, hide/show menu items and update prices
 - Philippine peso price formatting
-- Optional item image URL
-- QR code generator and SVG download in the dashboard
-- Supabase Row Level Security: visitors can only read available items; approved administrators can manage the menu
-- Vercel deployment-ready configuration
+- Upload food photos directly to Supabase Storage (JPG, PNG, WEBP, GIF; maximum 5 MB)
+- Keep using a public image URL if preferred
+- Category management: add, rename, reorder, and delete categories
+- Category rename automatically updates menu items using the old category name
+- Restaurant profile: logo, restaurant name, tagline, address, and contact number
+- Download the menu QR as SVG
+- Print a ready-to-use A5 table QR sign
+- Supabase Row Level Security: visitors can read public menu data; only allowlisted administrators can manage it
+- Vercel deployment-ready
 
 This is intentionally **not** an ordering, cashier/POS, payment, kitchen display, or multi-restaurant SaaS system.
 
 ## 1. Requirements
 
-- Node.js 22 (or a supported newer LTS release)
+- Node.js 22 or a supported newer LTS release
 - npm
 - A Supabase project
 - A GitHub account for source control
 - A Vercel account for hosting
 
-## 2. Run locally
+## 2. Upgrade an existing V1 deployment (recommended)
+
+This V2 is designed to upgrade the live V1 QR Menu Manager without deleting existing menu items or prices.
+
+1. Download/extract the V2 project and replace the source files in your local project folder. Keep your existing `.env.local` file.
+2. In Supabase Dashboard, open **SQL Editor**.
+3. Open `supabase/schema.sql` from this V2 package and run the entire script.
+4. The script is idempotent: it creates the V2 tables, backfills categories from the category names already used by menu items, seeds the single restaurant settings row, and creates the public `menu-images` Storage bucket and access policies. It does not delete menu data or remove your existing administrator allowlist records.
+5. Confirm your current Auth user UUID is still present in `public.admin_users`. You do not need to add it again if it is already there.
+6. Continue with the GitHub and Vercel update instructions below.
+
+**Important:** The project keeps `menu_items.category` as text for compatibility with the existing live menu. A separate `menu_categories` table now manages category names and ordering. Existing items and their prices remain in `menu_items`.
+
+## 3. New installation from scratch
 
 ```bash
 npm install
@@ -41,84 +57,98 @@ NEXT_PUBLIC_RESTAURANT_NAME=Your Restaurant
 NEXT_PUBLIC_RESTAURANT_TAGLINE=Good food. Great moments.
 ```
 
-Use the project URL and **publishable** key from the Supabase project Connect/API Keys page. Do not put a `service_role` or secret key in a `NEXT_PUBLIC_` variable.
+Use the project URL and **publishable** key from the Supabase Project Connect/API Keys page. Do not put a `service_role` or secret key in a `NEXT_PUBLIC_` variable.
 
-Run the database SQL in the next section, then start the app:
+Run all of `supabase/schema.sql` in Supabase SQL Editor, then:
+
+1. Open **Authentication → Users** and create an admin account with email and password.
+2. Copy the new user's UUID.
+3. Add the UUID to the administrator allowlist:
+
+```sql
+insert into public.admin_users (user_id)
+values ('PASTE-AUTH-USER-UUID-HERE')
+on conflict (user_id) do nothing;
+```
+
+4. Keep public user registration disabled. Create administrator accounts manually and allowlist their UUIDs.
+5. Start the app:
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000 and sign in at `/admin/login`.
 
-## 3. Set up Supabase
+## 4. Push updates to GitHub
 
-1. Create a Supabase project.
-2. In the Supabase Dashboard, open **SQL Editor**.
-3. Copy and run all of `supabase/schema.sql`.
-4. In **Authentication → Users**, create an admin user with an email and password. Do not enable public user registration for this private admin tool.
-5. Copy the new user's UUID from the Users screen.
-6. In SQL Editor, run this statement using that UUID:
-
-```sql
-insert into public.admin_users (user_id)
-values ('PASTE-AUTH-USER-UUID-HERE');
-```
-
-7. Visit `/admin/login`, sign in with that email and password, and confirm the dashboard opens.
-
-Only users whose Auth UUID exists in `public.admin_users` can add, edit, hide, or delete menu items. Row Level Security is enforced by Supabase, not just by the user interface.
-
-## 4. Push the project to GitHub
-
-Extract this project folder, open a terminal in the folder, and run:
+If you already cloned or initialized your repository, copy the V2 source files over your current project folder, keep `.env.local` (it is ignored by Git), then run:
 
 ```bash
-git init
+git status
 git add .
-git commit -m "Initial QR menu manager"
-git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPOSITORY.git
-git push -u origin main
+git commit -m "Upgrade QR menu manager to V2"
+git push origin main
 ```
 
-Create an empty repository on GitHub first. Do not commit `.env.local`; it is excluded by `.gitignore`.
+Do not run `git init` again in an existing repository. Do not add `.env.local`, Supabase secret keys, or service-role keys to GitHub.
 
-## 5. Deploy to Vercel
+## 5. Deploy the update to Vercel
 
-1. Sign in to Vercel and choose **Add New → Project**.
-2. Import the GitHub repository you created.
-3. Keep the detected Next.js framework and root directory settings.
-4. Add these Environment Variables in the Vercel project settings (Production, Preview, and Development as appropriate):
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-   - `NEXT_PUBLIC_RESTAURANT_NAME`
-   - `NEXT_PUBLIC_RESTAURANT_TAGLINE`
-5. Deploy.
-6. Open the generated Vercel domain, then sign in at `/admin/login`.
-7. The admin dashboard QR code points to the deployed site URL. Download the SVG and print it.
+If your Vercel project is already connected to the GitHub repository, pushing to `main` automatically starts a new Production deployment.
 
-After changing environment variables, redeploy the Vercel project for the new values to take effect.
+Confirm these environment variables exist in Vercel Project Settings → Environment Variables:
 
-## 6. Add your menu
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `NEXT_PUBLIC_RESTAURANT_NAME`
+- `NEXT_PUBLIC_RESTAURANT_TAGLINE`
 
-In the admin dashboard, select **Add menu item** and enter its name, description, category, price in Philippine pesos, optional image URL, display order, and availability. Use the edit icon to revise details or price. Use the status pill to hide/show an item. Hidden items are not returned to public visitors. Use the delete icon to permanently remove an item.
+After the deployment finishes, open `/admin/login`, sign in, and test image upload, category management, restaurant profile saving, and QR printing.
+
+## 6. Using V2
+
+### Upload a food photo
+
+1. Open the admin dashboard and edit or add a menu item.
+2. Select **Upload image** and choose a JPG, PNG, WEBP, or GIF file no larger than 5 MB.
+3. Wait for the upload confirmation. The image URL is inserted into the form.
+4. Save the menu item. The photo appears on the public menu after refresh.
+
+You may also paste a publicly accessible image URL instead. Public images are stored in the Supabase `menu-images` bucket when uploaded through the dashboard.
+
+### Manage categories
+
+Use the Category management panel to add a category, edit its name/order, or delete it. Renaming a category also updates all menu items currently assigned to its old name. A category cannot be deleted while menu items still use it; move those items to another category first.
+
+### Update restaurant branding
+
+Use Restaurant profile to upload a logo, change the restaurant name/tagline, and add an address and contact number. Save the profile. These details appear on the public menu and printed QR sign. The profile is stored in `public.restaurant_settings`.
+
+### Print a table QR sign
+
+Use **Print table QR sign** in the QR panel. The browser print dialog opens with an A5 portrait sign. Choose a printer or **Save as PDF**. You can also download the QR itself as SVG for use in other print layouts.
 
 ## 7. Security and operational notes
 
-- Never expose the Supabase service-role key in browser code or in any `NEXT_PUBLIC_` variable.
-- Keep public sign-ups disabled in Supabase Auth. Create administrator accounts manually and allowlist their UUIDs in `public.admin_users`.
+- Never expose the Supabase service-role key in browser code or any `NEXT_PUBLIC_` variable.
+- The `menu-images` bucket is public-read so customer browsers can display food photos and the restaurant logo. Only authenticated users listed in `public.admin_users` can upload, update, or delete objects in that bucket.
+- Public visitors can read available menu items and category/profile data. They cannot edit menu items, categories, or restaurant settings.
+- Keep public sign-ups disabled in Supabase Auth.
 - Use HTTPS for your deployed site (Vercel provides HTTPS).
-- An image URL must be publicly accessible over HTTPS for customer browsers to display it.
 - Back up the Supabase database periodically.
 
 ## Troubleshooting
 
-- **Public page is empty:** confirm `menu_items` has data and each item has `is_available = true`.
-- **Admin can sign in but cannot open dashboard:** confirm the signed-in Auth user's UUID exists in `public.admin_users`.
-- **Admin cannot save:** confirm `supabase/schema.sql` ran successfully and the user is allowlisted.
-- **QR code points to localhost:** open the admin dashboard on the deployed Vercel URL and download the QR again.
-- **Environment variable errors:** confirm the variable names match `.env.example` exactly and redeploy Vercel.
+- **Public menu is empty:** confirm `menu_items` has rows with `is_available = true`.
+- **Admin cannot access the dashboard:** confirm the signed-in Auth user's UUID exists in `public.admin_users`.
+- **Admin cannot save:** confirm the administrator UUID is allowlisted and the V2 SQL completed successfully.
+- **Image upload says bucket or policy missing:** run the updated `supabase/schema.sql` in the correct Supabase project and retry.
+- **Image upload is rejected:** use JPG, PNG, WEBP, or GIF, and keep the file at or below 5 MB.
+- **Category management cannot load:** check that `menu_categories` exists and that the V2 SQL completed successfully.
+- **Restaurant profile will not save:** check that the single row with `id = 1` exists in `public.restaurant_settings`.
+- **Vercel shows old code:** check the latest deployment and confirm the V2 commit was pushed to the connected repository's `main` branch.
+- **QR code points to localhost:** open the admin dashboard on the deployed Vercel domain and download the QR again.
 
 ## Project structure
 

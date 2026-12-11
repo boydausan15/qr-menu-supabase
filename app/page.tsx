@@ -1,13 +1,13 @@
 import { PublicMenu } from "@/components/public-menu";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { MenuItem } from "@/lib/types";
+import type { MenuCategory, MenuItem, RestaurantSettings } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const restaurantName = process.env.NEXT_PUBLIC_RESTAURANT_NAME || "Your Restaurant";
-  const tagline = process.env.NEXT_PUBLIC_RESTAURANT_TAGLINE || "Good food. Great moments.";
+  const envRestaurantName = process.env.NEXT_PUBLIC_RESTAURANT_NAME || "Your Restaurant";
+  const envTagline = process.env.NEXT_PUBLIC_RESTAURANT_TAGLINE || "Good food. Great moments.";
 
   if (!isSupabaseConfigured()) {
     return (
@@ -23,19 +23,40 @@ export default async function HomePage() {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("menu_items")
-    .select("id,name,description,category,price,image_url,is_available,display_order,created_at,updated_at")
-    .eq("is_available", true)
-    .order("display_order", { ascending: true })
-    .order("name", { ascending: true });
+  const [itemsResult, categoriesResult, settingsResult] = await Promise.all([
+    supabase
+      .from("menu_items")
+      .select("id,name,description,category,price,image_url,is_available,display_order,created_at,updated_at")
+      .eq("is_available", true)
+      .order("display_order", { ascending: true })
+      .order("name", { ascending: true }),
+    supabase.from("menu_categories").select("id,name,display_order,created_at,updated_at").order("display_order", { ascending: true }).order("name", { ascending: true }),
+    supabase.from("restaurant_settings").select("id,restaurant_name,tagline,logo_url,address,phone,updated_at").eq("id", 1).maybeSingle(),
+  ]);
+
+  const items = ((itemsResult.error ? [] : itemsResult.data) ?? []) as MenuItem[];
+  const dbCategories = (categoriesResult.error ? [] : categoriesResult.data) as MenuCategory[] | null;
+  const categories = dbCategories?.length
+    ? dbCategories
+    : Array.from(new Set(items.map((item) => item.category))).sort().map((name, index) => ({
+        id: name,
+        name,
+        display_order: index,
+        created_at: "",
+        updated_at: "",
+      }));
+  const settings = settingsResult.data as RestaurantSettings | null;
 
   return (
     <PublicMenu
-      restaurantName={restaurantName}
-      tagline={tagline}
-      items={(error ? [] : (data as MenuItem[] | null)) ?? []}
-      loadError={error?.message ?? null}
+      restaurantName={settings?.restaurant_name && settings.restaurant_name !== "Your Restaurant" ? settings.restaurant_name : envRestaurantName}
+      tagline={settings?.tagline && settings.tagline !== "Good food. Great moments." ? settings.tagline : envTagline}
+      logoUrl={settings?.logo_url ?? null}
+      address={settings?.address ?? null}
+      phone={settings?.phone ?? null}
+      categories={categories}
+      items={items}
+      loadError={itemsResult.error?.message ?? null}
     />
   );
 }
