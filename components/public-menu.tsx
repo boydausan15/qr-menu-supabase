@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { MenuCategory, MenuItem } from "@/lib/types";
+import type { MenuCategory, MenuItem, MenuTheme } from "@/lib/types";
 import { peso } from "@/lib/types";
 
 type Props = {
@@ -10,12 +10,13 @@ type Props = {
   logoUrl: string | null;
   address: string | null;
   phone: string | null;
+  theme: MenuTheme;
   categories: MenuCategory[];
   items: MenuItem[];
   loadError: string | null;
 };
 
-export function PublicMenu({ restaurantName, tagline, logoUrl, address, phone, categories, items, loadError }: Props) {
+export function PublicMenu({ restaurantName, tagline, logoUrl, address, phone, theme, categories, items, loadError }: Props) {
   const [activeCategory, setActiveCategory] = useState("All");
   const visibleCategoryNames = useMemo(() => {
     const used = new Set(items.map((item) => item.category));
@@ -32,7 +33,7 @@ export function PublicMenu({ restaurantName, tagline, logoUrl, address, phone, c
     : items.filter((item) => item.category === activeCategory);
 
   return (
-    <main className="public-page">
+    <main className={`public-page theme-${theme}`}>
       <header className="public-header">
         {logoUrl ? (
           // Public restaurant logo is served from the public Supabase Storage bucket.

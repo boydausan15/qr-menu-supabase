@@ -173,3 +173,10 @@ lib/
 supabase/
   schema.sql
 ```
+
+
+## V2.1: Selectable menu designs
+
+The admin dashboard includes a **Menu design** section with four customer-facing styles: Garden Classic (the original look), Midnight Luxe, Warm Bistro, and Clean Minimal. Select a design and choose **Save menu design**. The selected theme is stored in `restaurant_settings.menu_theme`; menu items, categories, and prices are unchanged.
+
+Before deploying this code to an existing V2 Supabase project, run `supabase/theme-upgrade.sql` in the Supabase SQL Editor. For a fresh database, the full `supabase/schema.sql` already includes the `menu_theme` column.

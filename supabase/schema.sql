@@ -57,12 +57,32 @@ create table if not exists public.restaurant_settings (
   logo_url text,
   address text check (address is null or char_length(address) <= 200),
   phone text check (phone is null or char_length(phone) <= 40),
+  menu_theme text not null default 'classic',
   updated_at timestamptz not null default now()
 );
 
 insert into public.restaurant_settings (id, restaurant_name, tagline)
 values (1, 'Your Restaurant', 'Good food. Great moments.')
 on conflict (id) do nothing;
+
+-- V2.1: add selectable customer-facing menu themes to an existing V2 database.
+-- Safe to rerun; existing restaurant settings and menu data are preserved.
+alter table public.restaurant_settings
+  add column if not exists menu_theme text not null default 'classic';
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conrelid = 'public.restaurant_settings'::regclass
+      and conname = 'restaurant_settings_menu_theme_check'
+  ) then
+    alter table public.restaurant_settings
+      add constraint restaurant_settings_menu_theme_check
+      check (menu_theme in ('classic', 'midnight', 'terracotta', 'minimal'));
+  end if;
+end $$;
 
 create index if not exists menu_items_public_order_idx
   on public.menu_items (is_available, display_order, name);

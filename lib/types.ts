@@ -19,6 +19,8 @@ export type MenuCategory = {
   updated_at: string;
 };
 
+export type MenuTheme = "classic" | "midnight" | "terracotta" | "minimal";
+
 export type RestaurantSettings = {
   id: number;
   restaurant_name: string;
@@ -26,6 +28,7 @@ export type RestaurantSettings = {
   logo_url: string | null;
   address: string | null;
   phone: string | null;
+  menu_theme: MenuTheme;
   updated_at: string;
 };
 

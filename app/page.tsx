@@ -31,7 +31,7 @@ export default async function HomePage() {
       .order("display_order", { ascending: true })
       .order("name", { ascending: true }),
     supabase.from("menu_categories").select("id,name,display_order,created_at,updated_at").order("display_order", { ascending: true }).order("name", { ascending: true }),
-    supabase.from("restaurant_settings").select("id,restaurant_name,tagline,logo_url,address,phone,updated_at").eq("id", 1).maybeSingle(),
+    supabase.from("restaurant_settings").select("id,restaurant_name,tagline,logo_url,address,phone,menu_theme,updated_at").eq("id", 1).maybeSingle(),
   ]);
 
   const items = ((itemsResult.error ? [] : itemsResult.data) ?? []) as MenuItem[];
@@ -54,6 +54,7 @@ export default async function HomePage() {
       logoUrl={settings?.logo_url ?? null}
       address={settings?.address ?? null}
       phone={settings?.phone ?? null}
+      theme={settings?.menu_theme ?? "classic"}
       categories={categories}
       items={items}
       loadError={itemsResult.error?.message ?? null}

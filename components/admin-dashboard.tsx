@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import type { MenuCategory, MenuItem, RestaurantSettings } from "@/lib/types";
+import type { MenuCategory, MenuItem, MenuTheme, RestaurantSettings } from "@/lib/types";
 import { peso } from "@/lib/types";
 
 type Props = { email: string };
@@ -34,6 +34,7 @@ const defaultRestaurant: RestaurantSettings = {
   logo_url: null,
   address: "",
   phone: "",
+  menu_theme: "classic",
   updated_at: "",
 };
 
@@ -48,6 +49,7 @@ export function AdminDashboard({ email }: Props) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savingBranding, setSavingBranding] = useState(false);
+  const [savingTheme, setSavingTheme] = useState(false);
   const [uploadingTarget, setUploadingTarget] = useState<"item" | "logo" | null>(null);
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
@@ -96,6 +98,7 @@ export function AdminDashboard({ email }: Props) {
         ...loadedSettings,
         restaurant_name: loadedSettings.restaurant_name === "Your Restaurant" ? defaultRestaurant.restaurant_name : loadedSettings.restaurant_name,
         tagline: loadedSettings.tagline === "Good food. Great moments." ? defaultRestaurant.tagline : loadedSettings.tagline,
+        menu_theme: loadedSettings.menu_theme ?? "classic",
       });
     } else if (settingsResult.error) setNotice(`Menu loaded, but restaurant profile could not be loaded: ${settingsResult.error.message}`);
     setLoading(false);
@@ -312,6 +315,21 @@ export function AdminDashboard({ email }: Props) {
     }
   }
 
+  async function saveMenuTheme() {
+    setSavingTheme(true);
+    setNotice("");
+    const { error } = await supabase
+      .from("restaurant_settings")
+      .update({ menu_theme: restaurant.menu_theme, updated_at: new Date().toISOString() })
+      .eq("id", 1);
+    setSavingTheme(false);
+    if (error) {
+      setNotice(`Could not save menu design: ${error.message}`);
+      return;
+    }
+    setNotice("Menu design saved. Refresh the public menu to see the new appearance.");
+  }
+
   async function saveBranding(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!restaurant.restaurant_name.trim()) {
@@ -327,6 +345,7 @@ export function AdminDashboard({ email }: Props) {
         logo_url: restaurant.logo_url || null,
         address: restaurant.address?.trim() || null,
         phone: restaurant.phone?.trim() || null,
+        menu_theme: restaurant.menu_theme,
         updated_at: new Date().toISOString(),
       })
       .eq("id", 1)
@@ -360,6 +379,7 @@ export function AdminDashboard({ email }: Props) {
         <a className="admin-logo" href="/admin"><span className="brand-mark small">Q</span><span>QR MENU <b>ADMIN</b></span></a>
         <div className="sidebar-label">WORKSPACE</div>
         <a className="sidebar-link selected" href="/admin"><span>▦</span> Menu manager</a>
+        <a className="sidebar-link" href="#menu-design"><span>▧</span> Menu design</a>
         <a className="sidebar-link" href="#category-management"><span>◫</span> Categories</a>
         <a className="sidebar-link" href="#restaurant-profile"><span>⚙</span> Restaurant profile</a>
         <a className="sidebar-link" href="/" target="_blank" rel="noreferrer"><span>↗</span> View public menu</a>
@@ -412,6 +432,51 @@ export function AdminDashboard({ email }: Props) {
               <p className="qr-note">Download the SVG or print a ready-to-use table sign.</p>
             </aside>
           </div>
+
+          <section className="panel v2-panel" id="menu-design">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow">CUSTOMER EXPERIENCE</span>
+                <h3>Menu design</h3>
+                <p>Choose the look customers see when they scan your QR code. Your menu items and prices stay the same.</p>
+              </div>
+              <span className="count-pill">{restaurant.menu_theme === "classic" ? "Garden Classic" : restaurant.menu_theme === "midnight" ? "Midnight Luxe" : restaurant.menu_theme === "terracotta" ? "Warm Bistro" : "Clean Minimal"}</span>
+            </div>
+            <div className="theme-picker-grid">
+              {([
+                { id: "classic", name: "Garden Classic", detail: "Fresh green · Cream · Elegant serif" },
+                { id: "midnight", name: "Midnight Luxe", detail: "Charcoal · Warm gold · Premium" },
+                { id: "terracotta", name: "Warm Bistro", detail: "Soft cream · Terracotta · Cozy" },
+                { id: "minimal", name: "Clean Minimal", detail: "Pure white · Ink · Modern" },
+              ] as const).map((theme) => (
+                <button
+                  key={theme.id}
+                  type="button"
+                  className={`theme-option ${restaurant.menu_theme === theme.id ? "is-selected" : ""}`}
+                  aria-pressed={restaurant.menu_theme === theme.id}
+                  onClick={() => setRestaurant((current) => ({ ...current, menu_theme: theme.id as MenuTheme }))}
+                >
+                  <span className={`theme-preview theme-preview-${theme.id}`} aria-hidden="true">
+                    <span className="theme-preview-top"><i /><i /><i /></span>
+                    <span className="theme-preview-heading" />
+                    <span className="theme-preview-subheading" />
+                    <span className="theme-preview-pills"><i /><i /><i /></span>
+                    <span className="theme-preview-dish"><i /><span><b /><small /></span><em /></span>
+                    <span className="theme-preview-dish second"><i /><span><b /><small /></span><em /></span>
+                  </span>
+                  <span className="theme-option-copy"><strong>{theme.name}</strong><small>{theme.detail}</small></span>
+                  <span className="theme-option-check">{restaurant.menu_theme === theme.id ? "✓ Selected" : "Select design"}</span>
+                </button>
+              ))}
+            </div>
+            <div className="theme-save-row">
+              <p>Preview your selected style on the public menu before printing your QR code.</p>
+              <div>
+                <a className="button button-secondary" href="/" target="_blank" rel="noreferrer">Preview menu ↗</a>
+                <button className="button button-primary" type="button" onClick={() => void saveMenuTheme()} disabled={savingTheme}>{savingTheme ? "Saving…" : "Save menu design"}</button>
+              </div>
+            </div>
+          </section>
 
           <section className="panel v2-panel" id="category-management">
             <div className="panel-heading"><div><span className="eyebrow">MENU ORGANIZATION</span><h3>Category management</h3><p>Create, rename, reorder, and remove your menu categories.</p></div><span className="count-pill">{categories.length} categories</span></div>
